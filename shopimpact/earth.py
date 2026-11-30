@@ -43,7 +43,8 @@ def render_earth_background(page: str, reduce_motion: bool, high_contrast: bool 
     st.html(
         f'<div class="si-earth-scene" aria-hidden="true" data-background="1" '
         f'data-contrast="{int(high_contrast)}" data-yaw="{yaw}" data-tilt="{tilt}" '
-        f'data-reduce="{int(reduce_motion)}"><canvas width="360" height="360"></canvas></div>'
+        f'data-wide="{int(page == "Overview")}" data-reduce="{int(reduce_motion)}">'
+        '<canvas width="360" height="360"></canvas></div>'
         f'<script>{_earth_script()}</script>',
         unsafe_allow_javascript=True,
     )
