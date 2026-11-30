@@ -39,7 +39,8 @@ def _render_catalog(purchases: list[dict]) -> None:
         intent = st.text_input("Describe what you need", placeholder="A repairable laptop for studying, or a refill for home…", key="match_intent", max_chars=200)
         match_left, match_right = st.columns(2)
         match_category = match_left.selectbox("Match category", ["Any category", *CATEGORIES], key="match_category")
-        match_budget = match_right.number_input("Your maximum budget ($)", min_value=0.0, max_value=100000.0, value=800.0, step=10.0, key="match_budget")
+        st.session_state.setdefault("match_budget", 800.0)
+        match_budget = match_right.number_input("Your maximum budget ($)", min_value=0.0, max_value=100000.0, step=10.0, key="match_budget")
         recommendations = recommend_products(intent, purchases,
                             None if match_category == "Any category" else match_category,
                             match_budget, profile.get("personalization", True))
