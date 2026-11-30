@@ -209,7 +209,7 @@ function defineEarth(tag) {
     function updateResolution() {
       // Size the backing buffer to the actual display pixels, up to a bounded GPU workload.
       const size = Math.max(1, Math.min(1440, Math.round(
-        canvas.getBoundingClientRect().width * Math.min(devicePixelRatio || 1, 2))));
+        canvas.clientWidth * Math.min(devicePixelRatio || 1, 2))));
       if (canvas.width !== size || canvas.height !== size) {
         canvas.width = size;
         canvas.height = size;
@@ -365,24 +365,52 @@ function defineEarth(tag) {
     }
 
     mountBackground(media) {
-      const target = { yaw: Number(this.dataset.yaw), tilt: Number(this.dataset.tilt) };
+      const target = {
+        yaw: Number(this.dataset.yaw),
+        tilt: Number(this.dataset.tilt),
+        wide: Number(this.dataset.wide),
+      };
       const from = backgroundPose ?? target;
       // Take the shortest turn across the longitude seam and start from the last painted angle.
       const delta = Math.atan2(Math.sin(target.yaw - from.yaw), Math.cos(target.yaw - from.yaw));
-      const start = performance.now();
       const reduced = () => media.matches || this.dataset.reduce === "1";
-      let lastPaint = -Infinity;
+      const main = this.closest('[data-testid="stMain"]');
+      const zoomingIn = from.wide > target.wide;
+      const revealPage = (strength) => {
+        if (strength > 0) {
+          this.dataset.zooming = "in";
+          main?.style.setProperty("--si-globe-reveal", strength);
+        } else if (this.dataset.zooming) {
+          delete this.dataset.zooming;
+          if (!main?.querySelector('.si-earth-scene[data-zooming="in"]')) {
+            main?.style.removeProperty("--si-globe-reveal");
+          }
+        }
+      };
+      this.clearReveal = () => revealPage(0);
+      let elapsed = 0;
+      let lastPaint;
+      let paintedWide;
       const draw = (now) => {
-        if (!reduced() && now - lastPaint < 30) {
+        const deltaTime = lastPaint === undefined ? 0 : now - lastPaint;
+        if (lastPaint !== undefined && !reduced() && deltaTime < 30) {
           this.raf = requestAnimationFrame(draw);
           return;
         }
         lastPaint = now;
-        const progress = reduced() ? 1 : Math.min((now - start) / 820, 1);
+        // Preserve intermediate zoom frames when the renderer is under load.
+        elapsed += Math.min(deltaTime, 110);
+        const progress = reduced() ? 1 : Math.min(elapsed / 820, 1);
         const ease = progress * progress * (3 - 2 * progress);
         const yaw = from.yaw + delta * ease;
         const tilt = from.tilt + (target.tilt - from.tilt) * ease;
-        backgroundPose = { yaw, tilt };
+        const wide = from.wide + (target.wide - from.wide) * ease;
+        if (from.wide !== target.wide && paintedWide !== wide) {
+          this.style.setProperty("--si-wide-earth", wide);
+          if (zoomingIn) revealPage(.28 * Math.min(1, 2 * (1 - progress)));
+          paintedWide = wide;
+        }
+        backgroundPose = { yaw, tilt, wide };
         this.renderer.draw(yaw, tilt, reduced() ? 0 : now / 1000, 0);
         if (!reduced()) this.raf = requestAnimationFrame(draw);
       };
@@ -392,7 +420,7 @@ function defineEarth(tag) {
         draw(performance.now());
       };
       media.addEventListener("change", this.motionChanged);
-      draw(start);
+      draw(performance.now());
     }
 
     disconnectedCallback() {
@@ -400,6 +428,7 @@ function defineEarth(tag) {
       clearTimeout(this.celebrationTimer);
       this.visibility?.disconnect();
       this.motionMedia?.removeEventListener("change", this.motionChanged);
+      this.clearReveal?.();
       this.renderer?.release();
     }
   });

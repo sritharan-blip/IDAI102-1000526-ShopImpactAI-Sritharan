@@ -180,13 +180,57 @@ hr{border-color:var(--si-border)!important;opacity:.5}
 .stElementContainer:has(.si-earth-scene) {position:absolute;inset:0;pointer-events:none;z-index:-1}
 .si-earth-scene {
   /* Keep the planet's center inside the viewport and crop its far-right edge. */
-  position:fixed;right:calc(-.42 * var(--si-earth-size));bottom:50%;transform:translateY(50%);
   --si-earth-size:min(88vw,118vh,1280px);
+  --si-wide-earth:0;
+  --si-overview-lift:10vh;
+  position:fixed;right:calc(-.42 * var(--si-earth-size));bottom:50%;
+  transform:translate(calc(-24% * var(--si-wide-earth)),calc(50% - var(--si-overview-lift) * var(--si-wide-earth)))
+    scale(calc(1 - .34 * var(--si-wide-earth)));
   display:block;width:var(--si-earth-size);aspect-ratio:1;
-  pointer-events:none;opacity:var(--si-earth-opacity);
+  pointer-events:none;opacity:var(--si-earth-opacity);filter:var(--si-earth-filter);
 }
+.si-earth-scene[data-wide="1"] {--si-wide-earth:1}
 .si-earth-scene canvas {display:block;width:100%;height:auto}
 .si-earth-scene[data-contrast="1"] {opacity:.16}
+
+/* The overview’s left side protects the headline while clearer glass reveals the Earth. */
+.st-key-page_transition_Overview {
+  --si-overview-panel:color-mix(in srgb,var(--si-surface) 76%,transparent);
+  --si-overview-clear:color-mix(in srgb,var(--si-surface) 22%,transparent);
+}
+.st-key-page_transition_Overview .si-hero {
+  background:linear-gradient(var(--si-overview-gradient,105deg),
+    var(--si-surface) 8%,var(--si-overview-panel) 40%,var(--si-overview-clear) 100%);
+  backdrop-filter:blur(1.5px);
+}
+.st-key-page_transition_Overview .si-hero:before {opacity:.28}
+.st-key-page_transition_Overview .si-sphere {opacity:.12}
+.st-key-page_transition_Overview .si-orbit-ring {opacity:.40}
+.st-key-page_transition_Overview :is(.si-float-card,.si-brief,[data-testid="stMetric"]) {
+  background:var(--si-overview-panel);backdrop-filter:blur(10px) saturate(125%);
+}
+.st-key-page_transition_Overview .si-earth-card {background:var(--si-overview-panel);backdrop-filter:blur(10px)}
+.st-key-page_transition_Overview .si-earth-card[data-mood="hazy"] {
+  background:radial-gradient(ellipse at 84% 46%,#b78b4b47,transparent 55%),var(--si-overview-panel);
+}
+.stApp:has(.si-earth-scene[data-contrast="1"]) .st-key-page_transition_Overview {
+  --si-overview-panel:var(--si-surface);--si-overview-clear:var(--si-surface);
+}
+
+/* The zoom frame controls how much of the Earth shows through the incoming page. */
+.stApp {--si-standard-glass:var(--si-glass);--si-globe-reveal:0}
+.stApp:has(.si-earth-scene[data-zooming="in"][data-contrast="0"])
+  [class*="st-key-page_transition_"]:not(.st-key-page_transition_Overview) {
+  --si-glass:color-mix(in srgb,var(--si-standard-glass) calc((1 - var(--si-globe-reveal)) * 100%),transparent);
+}
+.stApp:has(.si-earth-scene[data-zooming="in"][data-contrast="0"])
+  [class*="st-key-page_transition_"]:not(.st-key-page_transition_Overview)
+  :is([data-testid="stMetric"],[data-testid="stVerticalBlockBorderWrapper"]>div,[data-testid="stForm"]) {
+  backdrop-filter:blur(calc(28px - 60px * var(--si-globe-reveal))) saturate(150%);
+}
+@media(max-width:850px) {
+  .st-key-page_transition_Overview {--si-overview-gradient:180deg}
+}
 
 .si-earth-card {
   position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,310px);
@@ -230,7 +274,7 @@ hr{border-color:var(--si-border)!important;opacity:.5}
   background:var(--si-inset);color:var(--si-text);
 }
 @media(max-width:650px) {
-  .si-earth-scene {--si-earth-size:min(125vw,90vh);bottom:38%}
+  .si-earth-scene {--si-earth-size:min(125vw,90vh);--si-overview-lift:13vh;bottom:38%}
 }
 @media(max-width:425px) {
   .si-earth-card {grid-template-columns:1fr;text-align:center;padding:.9rem}

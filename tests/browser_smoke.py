@@ -21,7 +21,8 @@ OUTPUT.mkdir(exist_ok=True)
 # Composite CSS backgrounds through the ancestor chain, then audit the actual
 # foregrounds, rather than assuming that a primary button implies readable text.
 AUDIT = r'''() => {
-  const rgba = s => {let a=(s.match(/[\d.]+/g)||[]).map(Number);return a.length>=3?[a[0],a[1],a[2],a.length>3?a[3]:1]:[0,0,0,0]};
+  const rgba = s => {let a=(s.match(/[\d.]+/g)||[]).map(Number);if(s.startsWith('color(srgb ')) a=a.map((v,i)=>i<3?v*255:v);
+    return a.length>=3?[a[0],a[1],a[2],a.length>3?a[3]:1]:[0,0,0,0]};
   const over=(a,b)=>a.slice(0,3).map((v,i)=>v*a[3]+b[i]*(1-a[3]));
   const lum=a=>a.map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);
   window.auditContrast=()=>{
@@ -100,6 +101,11 @@ try:
         backdrop.wait_for()
         assert backdrop.get_attribute('data-yaw') == '-0.52'
         assert backdrop.get_attribute('data-texture') == 'blue-marble'
+        expect(backdrop).to_have_attribute('data-wide', '1')
+        page.wait_for_function('''() => {
+          const globe = document.querySelector('.si-earth-scene[data-wide="1"]');
+          return globe && Math.abs(globe.getBoundingClientRect().width / globe.clientWidth - .66) < .01;
+        }''')
         assert backdrop.locator('canvas').evaluate('(e) => e.width >= e.getBoundingClientRect().width - 1 && e.width > 500')
         mascot = page.locator('.si-earth-model[data-ready="true"] canvas')
         mascot.wait_for()
@@ -115,12 +121,37 @@ try:
         assert page.locator('.si-hero').evaluate('(e)=>getComputedStyle(e).backdropFilter') != 'none'
         for mode in ['Midnight', 'Daylight']:
             switch(page, mode)
+        assert float(backdrop.evaluate('(e) => getComputedStyle(e).opacity')) >= .85
         capture(page, 'daylight-overview')
         switch(page, 'Midnight')
         capture(page, 'midnight-overview')
+        page.evaluate('''() => {
+          const deadline = performance.now() + 12000;
+          window.earthZoomFrames = [];
+          const sample = () => {
+            const globe = document.querySelector('.si-earth-scene[data-zooming="in"]');
+            const view = document.querySelector('.st-key-page_transition_Discover');
+            if (globe && view) {
+              const scale = globe.getBoundingClientRect().width / globe.clientWidth;
+              const reveal = parseFloat(getComputedStyle(view).getPropertyValue('--si-globe-reveal'));
+              window.earthZoomFrames.push({scale,reveal});
+            }
+            if (performance.now() < deadline) requestAnimationFrame(sample);
+          };
+          requestAnimationFrame(sample);
+        }''')
         page.get_by_text('Discover products', exact=True).click()
         page.get_by_text('Your smart matches', exact=True).wait_for()
-        page.locator('.si-earth-scene[data-ready="true"][data-yaw="0.47"]').wait_for()
+        close_up = page.locator('.si-earth-scene[data-ready="true"][data-yaw="0.47"]')
+        close_up.wait_for()
+        page.wait_for_function('''() => {
+          const globe = document.querySelector('.si-earth-scene[data-yaw="0.47"][data-ready="true"]');
+          return globe && !globe.dataset.zooming && Math.abs(globe.getBoundingClientRect().width / globe.clientWidth - 1) < .01;
+        }''')
+        frames = page.evaluate('window.earthZoomFrames')
+        assert any(.69 < frame['scale'] < .98 and frame['reveal'] > .10 for frame in frames), frames
+        assert page.locator('.st-key-page_transition_Discover').evaluate(
+            "(e) => +getComputedStyle(e).getPropertyValue('--si-globe-reveal')") == 0
         healthy(page)
         assert not page.evaluate('window.auditContrast()'), page.evaluate('window.auditContrast()')
         capture(page, 'midnight-discover')
@@ -157,13 +188,13 @@ try:
         assert not page.evaluate('window.auditContrast()'), page.evaluate('window.auditContrast()')
         capture(page, 'midnight-dropdown')
         page.keyboard.press('Escape')
-        page.get_by_role('button', name='Organic pantry', exact=True).click()
+        page.get_by_text('Organic pantry', exact=True).click()
         page.get_by_text('0.96 kg CO₂e', exact=True).wait_for()
         price = page.get_by_role('spinbutton', name='Price ($)')
         price.fill('50')
         price.press('Enter')
         page.get_by_text('2.00 kg CO₂e', exact=True).wait_for()
-        page.get_by_role('button', name='Add to my impact log').click()
+        page.get_by_text('Add to my impact log', exact=True).click()
         leaf = page.get_by_text('A Turtle leaf for your lower-impact choice', exact=True)
         leaf.wait_for()
         page.wait_for_function('''Array.from(document.querySelectorAll('[data-testid="stImage"] img'))
@@ -176,7 +207,7 @@ try:
         page.get_by_role('textbox', name='What caught your eye?', exact=True).fill('A useful jacket')
         page.get_by_role('combobox', name='Purchase category', exact=True).click()
         page.get_by_role('option', name='Sustainable apparel / second-hand', exact=True).click()
-        page.get_by_role('button', name='Save a pause plan', exact=True).click()
+        page.get_by_text('Save a pause plan', exact=True).click()
         page.get_by_text('Saved. Revisit on', exact=False).wait_for()
         page.get_by_text('Open my wishlist', exact=True).click()
         expect(page.locator('#si-jump-wishlist-ideas')).to_be_in_viewport(ratio=0.9)
@@ -197,10 +228,13 @@ try:
         healthy(page)
         width = page.evaluate('({viewport:innerWidth,document:document.documentElement.scrollWidth})')
         assert width['document'] <= width['viewport'] + 2, width
+        page.wait_for_function('''() => {
+          const globe = document.querySelector('.si-earth-scene[data-wide="1"]');
+          return globe && Math.abs(globe.getBoundingClientRect().width / globe.clientWidth - .66) < .01;
+        }''')
         planet = backdrop.bounding_box()
-        assert planet['x'] < width['viewport'] < planet['x'] + planet['width'], planet
-        visible_globe_width = (width['viewport'] - planet['x'] - .07 * planet['width']) / (.86 * planet['width'])
-        assert .55 <= visible_globe_width <= .65, (planet, visible_globe_width)
+        assert planet['x'] + .07 * planet['width'] >= 0, planet
+        assert planet['x'] + .93 * planet['width'] <= width['viewport'], planet
         hidden_values = page.locator('.si-hero-art').evaluate('''root=>{
           const cards=[...root.querySelectorAll('.si-float-card')],bad=[];
           cards.forEach((card,i)=>{const a=card.querySelector('strong').getBoundingClientRect();
@@ -211,6 +245,13 @@ try:
         page.emulate_media(reduced_motion='reduce')
         assert page.locator('.si-sphere').evaluate('(e)=>getComputedStyle(e).animationName') == 'none'
         assert page.locator('.si-marquee-track').evaluate('(e)=>getComputedStyle(e).animationName') == 'none'
+        page.get_by_text('Quick actions', exact=True).click()
+        page.get_by_text('Explore smart matches', exact=True).click()
+        close_up.wait_for()
+        assert close_up.get_attribute('data-zooming') is None
+        planet = close_up.bounding_box()
+        visible_globe_width = (width['viewport'] - planet['x'] - .07 * planet['width']) / (.86 * planet['width'])
+        assert .55 <= visible_globe_width <= .65, (planet, visible_globe_width)
         browser.close()
     print('Chrome passed: glass, repeated switching with frame-sampled contrast, dropdowns, Decision lab, mobile and reduced motion.', flush=True)
 finally:
