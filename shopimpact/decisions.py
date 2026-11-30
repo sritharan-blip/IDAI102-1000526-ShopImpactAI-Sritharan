@@ -69,4 +69,4 @@ def render_decision_lab(purchases: list[dict]) -> None:
                     f'Decision lab: {frequency} uses/week for {years:g} years; about ${projection["cost_per_use"]:.2f}/use.')
                 st.session_state.wishlist.append(item)
                 st.success(f'Saved. Revisit on {item["revisit_on"]}.')
-        st.button('Open my wishlist', icon=':material/bookmarks:', on_click=_navigate_to, args=('Wishlist',), key='decision_wishlist')
+        st.button('Open my wishlist', icon=':material/bookmarks:', on_click=_navigate_to, args=('Wishlist', 'wishlist-ideas' if st.session_state.get('wishlist') else None), key='decision_wishlist')

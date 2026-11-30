@@ -6,7 +6,7 @@ import os
 
 import streamlit as st
 from .catalog import MONTHLY_CO2_TARGET
-from .navigation import _load_demo_data
+from .navigation import _load_demo_data, _navigate_to, _render_scroll_request, _request_scroll
 from .data import _make_data_backup, _parse_data_backup
 from .insights import _render_analytics, _render_overview, _render_rewards, _render_swap_studio
 from .marketplace import _render_cart, _render_catalog, _render_help_and_returns, _render_orders, _render_profile
@@ -147,7 +147,6 @@ def _render_dashboard() -> None:
         st.html('<div class="si-topline"><span class="si-live-dot"></span>SHOPIMPACT <span>/</span> YOUR PERSONAL IMPACT SPACE</div>')
     with quick:
         with st.popover('Quick actions', icon=':material/bolt:', width='stretch'):
-            from .navigation import _navigate_to
             for destination, label in [('Log purchase', 'Log a purchase'), ('Discover', 'Explore smart matches'),
                                        ('Decision lab', 'Open Decision lab'), ('Wishlist', 'Open wishlist')]:
                 st.button(label, key='quick_' + destination, on_click=_navigate_to, args=(destination,), width='stretch')
@@ -187,6 +186,8 @@ def _render_dashboard() -> None:
     pending_view = st.session_state.pop("pending_view", None)
     if pending_view in views:
         st.session_state.view = pending_view
+        if "_scroll_request" not in st.session_state:
+            _request_scroll()
     if st.session_state.get("view") not in views:
         st.session_state.view = "Overview"
 
@@ -197,6 +198,7 @@ def _render_dashboard() -> None:
             "Navigate ShopImpact",
             views,
             key="view",
+            on_change=_request_scroll,
             format_func=lambda value: view_labels[value],
             label_visibility="collapsed",
         )
@@ -286,3 +288,4 @@ def _render_dashboard() -> None:
             _render_help_and_returns()
         elif view == "Profile":
             _render_profile()
+    _render_scroll_request(transition_key)

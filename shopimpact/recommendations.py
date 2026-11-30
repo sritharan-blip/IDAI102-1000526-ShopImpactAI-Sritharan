@@ -37,7 +37,7 @@ def _vector(counts: Counter, idf: dict) -> dict:
 
 def recommend_products(query: str = '', purchases: list[dict] | None = None,
                        category: str | None = None, budget: float | None = None,
-                       personalize: bool = True, limit: int = 3) -> list[dict]:
+                       personalize: bool = True, limit: int = 5) -> list[dict]:
     """Return in-stock candidates with a reproducible score and its reasons.
 
     An explicit category/budget is a hard filter, including when no match exists.

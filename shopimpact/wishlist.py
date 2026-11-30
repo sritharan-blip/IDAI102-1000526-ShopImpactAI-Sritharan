@@ -3,13 +3,20 @@ from __future__ import annotations
 
 import html
 from datetime import date, timedelta
+from hashlib import sha256
 from uuid import uuid4
 import pandas as pd
 import plotly.express as px
 import streamlit as st
 from .ui import render_table
 from .catalog import CATEGORIES
+from .navigation import _request_scroll
 from .logic import _monthly_frame, _new_purchase, _new_wishlist_item
+
+
+def _wishlist_section(item: dict) -> str:
+    """Use a stable DOM-safe anchor even for IDs restored from a backup."""
+    return "wishlist-" + sha256(item["id"].encode()).hexdigest()
 
 
 def _render_wishlist() -> None:
@@ -53,11 +60,11 @@ def _render_wishlist() -> None:
             if not product.strip():
                 st.error("Add a product name before saving this idea.")
             else:
-                wishlist.append(
-                    _new_wishlist_item(
-                        product, category, brand_name, expected_price, revisit_on, priority, note
-                    )
+                item = _new_wishlist_item(
+                    product, category, brand_name, expected_price, revisit_on, priority, note
                 )
+                wishlist.append(item)
+                _request_scroll(_wishlist_section(item))
                 st.toast(f"{product.strip()} added to your wishlist.", icon=":material/bookmark_added:")
                 st.rerun()
 
@@ -85,11 +92,12 @@ def _render_wishlist() -> None:
             item.get("priority") != "Need",
         ),
     )
-    st.markdown("### Your ideas")
+    st.subheader("Your ideas", anchor="si-jump-wishlist-ideas")
     for item in ordered:
         revisit_on = date.fromisoformat(str(item.get("revisit_on", today.isoformat())))
         ready = revisit_on <= today
-        with st.container(border=True):
+        item_key = "si_jump_" + _wishlist_section(item).replace("-", "_")
+        with st.container(border=True, key=item_key):
             title_col, info_col = st.columns([1.8, 1])
             with title_col:
                 st.markdown(f"**{html.escape(str(item.get('product', 'Wishlist item')))}**  ·  {item.get('priority', 'Want')}")

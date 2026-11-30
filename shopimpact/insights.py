@@ -11,7 +11,7 @@ import streamlit as st
 from .ui import render_table, render_hero, render_ticker, render_badge
 from .catalog import CAR_EMISSIONS_KG_PER_MILE, CATEGORIES, ECO_TIPS, LOW_IMPACT_FACTOR, MONTHLY_CO2_TARGET, TREE_ABSORPTION_KG_PER_YEAR
 from .logic import _make_monthly_report, _month_end_forecast, _month_end_spend_forecast, _monthly_frame, _purchase_frame, _weekly_green_challenge, calculate_impact, check_badges, get_alternatives
-from .navigation import _navigate_to
+from .navigation import _browse_category, _navigate_to, _request_scroll
 from .theme import _plot_layout
 from .earth import render_earth
 
@@ -95,7 +95,7 @@ def _render_overview(
                     column_config={"Spend": st.column_config.NumberColumn("Spend", format="$%.2f")},
                     alt="Four most recent purchases",
                 )
-                st.button("View all purchases", icon=":material/receipt_long:", on_click=_navigate_to, args=("Log purchase",), key="overview_history")
+                st.button("View all purchases", icon=":material/receipt_long:", on_click=_navigate_to, args=("Log purchase", "purchase-history"), key="overview_history")
 
 
 def _render_swap_studio() -> None:
@@ -138,10 +138,11 @@ def _render_swap_studio() -> None:
             }
         )
         st.toast("Added to your comparison basket.", icon=":material/check_circle:")
+        _request_scroll("comparison-basket")
 
     comparison_basket = st.session_state.setdefault("comparison_basket", [])
     if comparison_basket:
-        st.markdown("### Basket impact preview")
+        st.subheader("Basket impact preview", anchor="si-jump-comparison-basket")
         basket_current = sum(item["current_co2"] for item in comparison_basket)
         basket_alternative = sum(item["alternative_co2"] for item in comparison_basket)
         basket_saved = sum(item["saved_kg"] for item in comparison_basket)
@@ -161,7 +162,9 @@ def _render_swap_studio() -> None:
             st.session_state.comparison_basket = [item for item in comparison_basket if item["id"] != remove_basket_id]
             st.rerun()
 
-    st.markdown("### Places to start")
+    st.subheader("Places to start")
+    st.button("See products in this category", key="swap_category_products",
+              on_click=_browse_category, args=(category,))
     cols = st.columns(3)
     for index, option in enumerate(alternatives):
         with cols[index]:
@@ -174,8 +177,10 @@ def _render_swap_studio() -> None:
                 if st.button("Saved" if already_saved else "Save this swap", key=f"save_swap_{index}_{option['brand']}", icon=":material/bookmark:", disabled=already_saved):
                     saved_swaps.append({"product": product.strip() or "Shopping idea", "category": category, "brand": option["brand"], "budget": float(price), "estimated_co2": alternative_co2, "saved_kg": saved})
                     st.toast(f"{option['brand']} added to your shortlist.", icon=":material/bookmark_added:")
+                    _request_scroll("saved-swaps")
+                    st.rerun()
 
-    st.markdown("### Your saved swaps")
+    st.subheader("Your saved swaps", anchor="si-jump-saved-swaps")
     saved_swaps = st.session_state.setdefault("saved_swaps", [])
     if not saved_swaps:
         st.caption("Save an option above to build a personal shortlist.")
@@ -220,7 +225,7 @@ def _open_swap_plan(category: str, price: float) -> None:
     st.session_state["swap_category"] = category
     st.session_state["swap_price"] = max(1.0, round(float(price), 2))
     st.session_state["swap_product"] = f"{category} purchase"
-    st.session_state["view"] = "Swap studio"
+    _navigate_to("Swap studio")
 
 
 def _render_analytics(
