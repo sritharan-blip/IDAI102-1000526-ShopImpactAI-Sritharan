@@ -111,9 +111,17 @@ class DomainTests(unittest.TestCase):
         rows = recommend_products('repairable modular laptop', budget=800)
         self.assertEqual(rows[0]['id'], 'modular-laptop')
         rows = recommend_products('phone', category='Electronics', budget=400)
-        self.assertEqual([r['id'] for r in rows], ['refurb-phone'])
+        self.assertEqual(rows[0]['id'], 'refurb-phone')
+        self.assertTrue(all(row['category'] == 'Electronics' and row['price'] <= 400 for row in rows))
         self.assertTrue(all(r['reasons'] for r in rows))
         self.assertEqual(recommend_products('laptop', category='Electronics', budget=10), [])
+
+    def test_five_buyable_recommendations_in_every_category(self):
+        for category in CATEGORIES:
+            with self.subTest(category=category):
+                rows = recommend_products(category=category, budget=800)
+                self.assertEqual(len({row['id'] for row in rows}), 5)
+                self.assertTrue(all(row['category'] == category and row['stock'] > 0 for row in rows))
 
     def test_personalization_opt_out(self):
         self.assertEqual(recommend_products(purchases=[self.purchase()], personalize=False),

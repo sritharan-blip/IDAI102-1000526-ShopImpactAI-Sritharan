@@ -10,6 +10,7 @@ from .ui import render_table
 from .catalog import ALTERNATIVE_BRANDS, CATEGORIES, ECO_TIPS, LOW_IMPACT_FACTOR
 from .logic import _make_monthly_report, _new_purchase, _purchase_frame, calculate_impact, check_badges, get_alternatives
 from .data import _parse_purchase_csv
+from .navigation import _browse_category, _request_scroll
 
 
 LEAF_IMAGE = Path(__file__).with_name("assets") / "eco-leaf.svg"
@@ -29,6 +30,8 @@ def _render_purchase_view(purchases: list[dict]) -> None:
             if imported:
                 st.session_state.purchases.extend(imported)
                 st.toast(f"Imported {len(imported)} purchase(s).", icon=":material/check_circle:")
+                if not issues:
+                    _request_scroll("purchase-history")
             if issues:
                 st.warning("Some rows were skipped: " + " ".join(issues[:5]))
             if not imported and not issues:
@@ -82,6 +85,8 @@ def _render_purchase_view(purchases: list[dict]) -> None:
         st.caption(f"{label}. Category-based estimate.")
         st.markdown("**Options to explore**")
         st.write(", ".join(ALTERNATIVE_BRANDS[category]))
+        st.button("See products in this category", key="ledger_category_products",
+                  on_click=_browse_category, args=(category,))
 
     saved_purchase = None
     if submitted:
@@ -115,15 +120,19 @@ def _render_purchase_view(purchases: list[dict]) -> None:
                     leaf = leaf.replace("prefers-reduced-motion: no-preference", "not all")
                 # Renew the SVG URL so consecutive lower-impact purchases replay the strokes.
                 leaf += f'<!-- {saved_purchase["id"]} -->'
-                st.image(leaf, width=160, caption="A Turtle leaf for your lower-impact choice")
+                with st.container(key="si_jump_purchase_leaf"):
+                    st.image(leaf, width=160, caption="A Turtle leaf for your lower-impact choice")
+                _request_scroll("purchase-leaf")
+            else:
+                _request_scroll("purchase-totals")
 
     report = _make_monthly_report(purchases, date.today())
-    st.markdown("**This month in your impact log**")
+    st.subheader("This month in your impact log", anchor="si-jump-purchase-totals")
     spend_col, co2_col = st.columns(2)
     spend_col.metric("Monthly spend", f'${report["total_spend"]:,.2f}')
     co2_col.metric("Monthly footprint", f'{report["estimated_co2_kg"]:.2f} kg CO₂e')
 
-    st.subheader("Recent purchases", anchor=False)
+    st.subheader("Recent purchases", anchor="si-jump-purchase-history")
     frame = _purchase_frame(purchases)
     if frame.empty:
         st.markdown("Your ledger is ready. Add an item above or load demo data from the sidebar.")

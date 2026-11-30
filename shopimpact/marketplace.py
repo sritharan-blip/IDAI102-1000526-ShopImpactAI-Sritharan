@@ -11,7 +11,18 @@ from .ui import render_table, product_art
 from .recommendations import recommend_products
 from .catalog import CATEGORIES, PRODUCTS
 from .logic import _cart_totals, _find_product, _new_purchase, _product_impact, _purchase_frame, calculate_impact
-from .navigation import _navigate_to
+from .navigation import _navigate_to, _request_scroll
+
+
+def _catalog_rating(product: dict) -> str:
+    if not product["reviews"]:
+        return "No demo reviews yet"
+    return f"{product['rating']:.1f} stars ({product['reviews']} demo reviews)"
+
+
+def _show_product(product_id: str) -> None:
+    st.session_state.selected_product = product_id
+    _request_scroll("product-details")
 
 
 def _render_catalog(purchases: list[dict]) -> None:
@@ -28,32 +39,30 @@ def _render_catalog(purchases: list[dict]) -> None:
         intent = st.text_input("Describe what you need", placeholder="A repairable laptop for studying, or a refill for home…", key="match_intent", max_chars=200)
         match_left, match_right = st.columns(2)
         match_category = match_left.selectbox("Match category", ["Any category", *CATEGORIES], key="match_category")
-        match_budget = match_right.number_input("Your maximum budget ($)", min_value=0.0, max_value=100000.0, value=800.0, step=10.0, key="match_budget")
+        st.session_state.setdefault("match_budget", 800.0)
+        match_budget = match_right.number_input("Your maximum budget ($)", min_value=0.0, max_value=100000.0, step=10.0, key="match_budget")
         recommendations = recommend_products(intent, purchases,
                             None if match_category == "Any category" else match_category,
                             match_budget, profile.get("personalization", True))
         with st.expander("How your matches work"):
             st.write("A local TF-IDF model matches catalog descriptions to your shopping intent. Ranking also considers your selected category, budget and the catalog's estimated reduction. When you leave intent blank, recent purchase descriptions help personalize the picks. You can disable history personalization in Profile.")
             st.caption("These are explainable matches from a small demo catalog, not a generative AI answer or verified environmental endorsement.")
-    st.markdown("### Your smart matches")
+    st.subheader("Your smart matches", anchor="si-jump-smart-matches")
     st.caption("Personalization is off. Matches use only your current intent and filters." if not profile.get("personalization", True) else "Matched locally. Your history and shopping intent stay inside this app session.")
     if not recommendations:
         st.info("No catalog items fit these filters. Try a higher budget or another category.")
-        return
-    recommend_cols = st.columns(min(3, len(recommendations)))
-    for index, product in enumerate(recommendations[:3]):
-        with recommend_cols[index]:
-            with st.container(border=True):
+    for start in range(0, len(recommendations), 3):
+        row = recommendations[start : start + 3]
+        for column, product in zip(st.columns(3), row):
+            with column, st.container(border=True):
                 product_art(product["icon"])
                 st.markdown(f"**{html.escape(product['name'])}**")
                 st.caption(" · ".join(product["reasons"][:2]))
-                st.markdown(f"${product['price']:,.2f} · ~{_product_impact(product):.1f} kg CO2e")
-                if st.button("View pick", key=f"recommend_{product['id']}", icon=":material/arrow_forward:"):
-                    st.session_state.selected_product = product["id"]
-                    st.session_state.catalog_search = product["name"]
-                    st.rerun()
+                st.markdown(f"${product['price']:,.2f} · ~{_product_impact(product):.1f} kg CO₂e")
+                st.button("View pick", key=f"recommend_{product['id']}", icon=":material/arrow_forward:",
+                          on_click=_show_product, args=(product["id"],))
 
-    st.markdown("### Browse the catalog")
+    st.subheader("Browse the catalog", anchor="si-jump-catalog")
     search_col, category_col, sort_col = st.columns([1.5, 1, 1])
     with search_col:
         search_term = st.text_input(
@@ -106,20 +115,21 @@ def _render_catalog(purchases: list[dict]) -> None:
                     with st.container(border=True):
                         st.markdown(f"#### {html.escape(product['name'])}")
                         st.caption(f"{html.escape(product['brand'])} · {product['category']}")
-                        st.markdown(f"**${product['price']:,.2f}**  ·  {product['rating']:.1f} ★ ({product['reviews']} reviews)")
+                        st.markdown(f"**${product['price']:,.2f}**  ·  {_catalog_rating(product)}")
                         st.markdown(product["tagline"])
                         st.caption(f"Estimated { _product_impact(product):.1f} kg CO2e · {product['repairability']}")
-                        if st.button("Product details", key=f"product_{product['id']}", width="stretch"):
-                            st.session_state.selected_product = product["id"]
-                            st.rerun()
+                        st.button("View product details", key=f"product_{product['id']}", width="stretch",
+                                  on_click=_show_product, args=(product["id"],))
 
     selected = _find_product(str(st.session_state.get("selected_product", "")))
     if selected is not None:
         st.divider()
-        st.markdown(f"## {html.escape(selected['name'])}")
+        st.header(selected["name"], anchor="si-jump-product-details")
+        st.button("Back to catalog", key="back_to_catalog", icon=":material/arrow_upward:",
+                  on_click=_request_scroll, args=("catalog",))
         detail_cols = st.columns([1.2, 1])
         with detail_cols[0]:
-            st.markdown(f"**{selected['brand']}** · {selected['rating']:.1f} ★ from {selected['reviews']} reviews")
+            st.markdown(f"**{html.escape(selected['brand'])}** · {_catalog_rating(selected)}")
             st.write(selected["description"])
             st.markdown(f"**Materials**  \n{selected['materials']}")
             st.markdown(f"**Care**  \n{selected['care']}")
@@ -157,6 +167,8 @@ def _render_catalog(purchases: list[dict]) -> None:
                 )
                 st.toast(f"{selected['name']} added to your cart.", icon=":material/check_circle:")
                 st.rerun()
+            if st.session_state.get("cart"):
+                st.button("View cart", on_click=_navigate_to, args=("Cart & checkout",), key="details_cart")
 
 
 def _render_cart() -> None:
@@ -169,9 +181,10 @@ def _render_cart() -> None:
             cart.pop(product_id, None)
     if not cart:
         st.info("Your cart is waiting for something useful and long-lasting.")
-        st.button("Explore the catalog", icon=":material/storefront:", on_click=_navigate_to, args=("Discover",), key="cart_discover")
+        st.button("Explore the catalog", icon=":material/storefront:", on_click=_navigate_to, args=("Discover", "catalog"), key="cart_discover")
         return
 
+    st.button("Go to checkout", on_click=_request_scroll, args=("checkout",), key="jump_checkout")
     for product_id, quantity in list(cart.items()):
         product = _find_product(product_id)
         if product is None:
@@ -215,7 +228,7 @@ def _render_cart() -> None:
                 f"Free illustrative shipping over $75; ${max(0, 75 - totals['subtotal']):,.2f} away."
             )
     with action_col:
-        st.markdown("### Ready when you are")
+        st.subheader("Ready when you are", anchor="si-jump-checkout")
         if not (st.session_state.get("profile") or st.session_state.get("_cloud_owner")):
             st.info("Set up a local demo profile before checkout.")
             st.button("Set up profile", type="primary", on_click=_navigate_to, args=("Profile",), key="cart_profile")
@@ -281,6 +294,7 @@ def _render_cart() -> None:
                     st.session_state.setdefault("orders", []).insert(0, order)
                     st.session_state.cart = {}
                     st.session_state.pending_view = "My orders"
+                    _request_scroll(f"order-{order_id.lower()}")
                     st.toast("Demo order placed; no payment was processed.", icon=":material/check_circle:")
                     st.rerun()
 
@@ -330,6 +344,7 @@ def _render_profile() -> None:
                 "personalization": personalization,
             }
             st.toast("Your local profile is ready.", icon=":material/check_circle:")
+            _request_scroll()
             st.rerun()
     if profile and st.button("Remove local profile", icon=":material/logout:"):
         st.session_state.profile = None
@@ -343,15 +358,15 @@ def _render_orders() -> None:
     orders = st.session_state.setdefault("orders", [])
     if not orders:
         st.info("Your order desk is clear. Your cart and wishlist are ready whenever you are.")
-        st.button("Browse products", icon=":material/storefront:", on_click=_navigate_to, args=("Discover",), key="orders_discover")
+        st.button("Browse products", icon=":material/storefront:", on_click=_navigate_to, args=("Discover", "catalog"), key="orders_discover")
         return
     stages = ["Order placed", "Preparing", "In transit", "Delivered"]
     for order in orders:
+        order_id = str(order.get("id", "SI-demo"))
         with st.container(border=True):
-            order_id = str(order.get("id", "SI-demo"))
             header_cols = st.columns([2, 1])
             with header_cols[0]:
-                st.markdown(f"### {order_id}")
+                st.subheader(order_id, anchor=f"si-jump-order-{order_id.lower()}")
                 delivery = " ".join(filter(None, (order.get("city"), order.get("postal_code"))))
                 placed = f"Placed {order.get('created_on', '')}"
                 st.caption(f"{placed} · {delivery}" if delivery else placed)
@@ -388,6 +403,7 @@ def _render_orders() -> None:
                 ):
                     order["status_index"] = next_stage
                     order["status"] = f"{stages[next_stage]} (demo)"
+                    _request_scroll(f"order-{order_id.lower()}")
                     st.rerun()
 
 
@@ -434,7 +450,9 @@ def _render_help_and_returns() -> None:
                     "created_on": date.today().isoformat(),
                     "status": "Request saved in this session (demo)",
                 })
-                st.success(f"Demo request {request_id} saved. It has not been sent to a retailer.")
+                with st.container(key="si_jump_return_confirmation"):
+                    st.success(f"Demo request {request_id} saved. It has not been sent to a retailer.")
+                _request_scroll("return-confirmation")
         for request in st.session_state.setdefault("return_requests", []):
             st.caption(
                 f"{request['id']} · Order {request['order_id']} · {request['resolution']} · "
@@ -465,6 +483,8 @@ def _render_help_and_returns() -> None:
                     "created_on": date.today().isoformat(),
                     "status": "Saved locally (demo)",
                 })
-                st.success(f"Demo support request {ticket_id} saved. No support team was contacted.")
+                with st.container(key="si_jump_support_confirmation"):
+                    st.success(f"Demo support request {ticket_id} saved. No support team was contacted.")
+                _request_scroll("support-confirmation")
         for request in st.session_state.setdefault("support_requests", []):
             st.caption(f"{request['id']} · {request['topic']} · {request['status']}")

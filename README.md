@@ -51,7 +51,7 @@ I captured the purchase flow after saving a sample grocery purchase in my Chrome
 | **Orbit, my Earth mascot** | I drag Orbit to spin it and double-tap to make it celebrate. I use its expression, colors, and haze to see how my monthly estimate compares with my goal. |
 | **Purchase logging** | I check my footprint estimate and alternatives as I enter my purchase details. I show an animated Python Turtle leaf when I log a lower-impact choice. |
 | **Monthly dashboard** | I use my current session data to follow spending, category estimates, lower-impact choices, goals, and recent activity. |
-| **Smart matches** | I describe what I need and review locally ranked demo products. I use text similarity, category, budget, and estimated reductions to explain each pick. |
+| **Smart matches** | I describe what I need and review up to five locally ranked demo products. I stocked the demo catalog with five options in every category. I use text similarity, category, budget, and estimated reductions to explain each pick. |
 | **Decision lab** | I check cost per use and budget fit, then save a pause plan for tomorrow, three days, or next week. |
 | **Wishlist** | I separate needs from wants, add notes, and decide when to revisit each idea. |
 | **Demo shopping** | I explore products, a cart, simulated checkout, orders, returns, rewards, and analytics in one session. |
@@ -66,7 +66,7 @@ I use one active palette for text, fields, controls, and backgrounds. I keep the
 | Page | What I do there |
 | :--- | :--- |
 | Overview | I check my monthly snapshot, goals, footprint trend, and activity. |
-| Discover | I search and filter products, open details, and review why I got each match. |
+| Discover | I search and filter products, jump straight to the details, and review why I got each match. |
 | Decision lab | I check my budget and cost per use, then save a pause plan. |
 | Log a purchase | I log purchases, search for exact text, and import or export CSV files. |
 | Wishlist | I mark needs and wants, jot down notes, estimate the cost, and set revisit dates. |

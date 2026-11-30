@@ -10,7 +10,7 @@ import time
 from urllib.request import urlopen
 
 from PIL import Image
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -107,7 +107,7 @@ try:
         mascot.press('ArrowRight')
         mascot.dblclick()
         page.locator('.si-earth-model[data-celebrating="true"] i').first.wait_for()
-        page.get_by_role('button', name='Load demo data', exact=True).click()
+        page.get_by_text('Load demo data', exact=True).click()
         page.locator('.si-hero small').filter(has_text='9 purchases').wait_for()
         page.locator('.si-earth-card').get_by_text('kg CO₂e estimated this month', exact=False).wait_for()
         page.evaluate(AUDIT)
@@ -124,7 +124,28 @@ try:
         healthy(page)
         assert not page.evaluate('window.auditContrast()'), page.evaluate('window.auditContrast()')
         capture(page, 'midnight-discover')
+        page.get_by_role('combobox', name='Match category', exact=True).click()
+        page.get_by_role('option', name='Electronics', exact=True).click()
+        expect(page.get_by_text('View pick', exact=True)).to_have_count(5)
+        page.get_by_text('View pick', exact=True).first.click()
+        product_details = page.locator('#si-jump-product-details')
+        expect(product_details).to_be_in_viewport(ratio=0.9)
+        expect(product_details).to_be_focused()
+        page.get_by_text('Back to catalog', exact=True).click()
+        catalog = page.locator('#si-jump-catalog')
+        expect(catalog).to_be_in_viewport(ratio=0.9)
+        page.get_by_role('button', name='View product details', exact=True).first.click()
+        expect(product_details).to_have_text('Certified refurbished smartphone')
+        expect(product_details).to_be_in_viewport(ratio=0.9)
+        expect(product_details).to_be_focused()
+
         sidebar = page.locator('[data-testid="stSidebar"]')
+        sidebar.get_by_text('Swap studio', exact=True).click()
+        page.get_by_text('Add this scenario to the basket', exact=True).click()
+        expect(page.locator('#si-jump-comparison-basket')).to_be_in_viewport(ratio=0.9)
+        page.get_by_text('See products in this category', exact=True).click()
+        expect(page.locator('#si-jump-smart-matches')).to_be_in_viewport(ratio=0.9)
+        expect(page.get_by_text('View pick', exact=True)).to_have_count(5)
         sidebar.get_by_text('Log a purchase', exact=True).click()
         page.get_by_role('textbox', name='Product', exact=True).wait_for()
         for mode in ['Daylight', 'Midnight']:
@@ -157,6 +178,10 @@ try:
         page.get_by_role('option', name='Sustainable apparel / second-hand', exact=True).click()
         page.get_by_role('button', name='Save a pause plan', exact=True).click()
         page.get_by_text('Saved. Revisit on', exact=False).wait_for()
+        page.get_by_text('Open my wishlist', exact=True).click()
+        expect(page.locator('#si-jump-wishlist-ideas')).to_be_in_viewport(ratio=0.9)
+        sidebar.get_by_text('Decision lab', exact=True).click()
+        expect(page.get_by_role('heading', name='A little pause. A better decision.')).to_be_in_viewport(ratio=0.9)
         healthy(page)
         assert not page.evaluate('window.auditContrast()'), page.evaluate('window.auditContrast()')
         caption = page.get_by_text('Explore cost per use, check your budget, and give a purchase time before you decide.', exact=True)
