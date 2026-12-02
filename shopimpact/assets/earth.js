@@ -14,6 +14,7 @@
 
 function defineEarth(tag) {
   let backgroundPose;
+  let backgroundSurface;
   let surfaceImage;
 
   function loadEarthSurface() {
@@ -100,6 +101,10 @@ function defineEarth(tag) {
       vec3 air = mix(blueAir, dirtyAir, mood);
       if (radius > 1.) {
         float outerGlow = exp(-13. * (radius - 1.)) * .48;
+        if (backdrop > .5) {
+          gl_FragColor = vec4(air, outerGlow);
+          return;
+        }
         float angle = atan(p.y, p.x);
         float wisps = sin(8. * angle - time) * .5 + .5;
         float distanceToBand = radius - 1.12 - .035 * sin(4. * angle + time);
@@ -115,24 +120,23 @@ function defineEarth(tag) {
       vec2 uv = vec2(atan(globe.x, globe.z) / (2. * PI) + .5 + turn.x / (2. * PI),
                      .5 - asin(clamp(globe.y, -1., 1.)) / PI);
       vec3 surface = texture2D(map, uv).rgb;
-      float land = surface.r;
-      float flecks = sin(85. * uv.x + 2. * sin(17. * uv.y)) * sin(70. * uv.y + 5. * uv.x);
       float clouds = smoothstep(.55, .95, sin(33. * uv.x + time * .16 + 4. * sin(12. * uv.y))
                                            * sin(37. * uv.y + 4. * uv.x));
-      vec3 water = mix(vec3(.055, .53, .90), vec3(.29, .38, .36), mood);
-      vec3 ground = mix(vec3(.30, .83, .32), vec3(.52, .47, .29), mood);
-      vec3 color = mix(water, ground, land) + flecks * .038;
-      color = mix(color, mix(vec3(.93, .99, 1.), dirtyAir, mood), clouds * (.37 + mood * .29));
       vec3 light = normalize(vec3(-.64, .58, 1.));
       if (satellite) {
         // Lift the shaded hemisphere gently while keeping the satellite coastline detail intact.
-        color = pow(surface, vec3(.79));
+        vec3 color = pow(surface, vec3(.79));
         color *= .73 + .40 * max(0., dot(n, light));
         color += vec3(.025, .105, .21) * pow(1. - n.z, 2.6);
         color = mix(color, vec3(.88, .96, 1.), clouds * .12);
         gl_FragColor = vec4(color, 1.);
         return;
       }
+      float flecks = sin(85. * uv.x + 2. * sin(17. * uv.y)) * sin(70. * uv.y + 5. * uv.x);
+      vec3 water = mix(vec3(.055, .53, .90), vec3(.29, .38, .36), mood);
+      vec3 ground = mix(vec3(.30, .83, .32), vec3(.52, .47, .29), mood);
+      vec3 color = mix(water, ground, surface.r) + flecks * .038;
+      color = mix(color, mix(vec3(.93, .99, 1.), dirtyAir, mood), clouds * (.37 + mood * .29));
       color *= .52 + .63 * max(0., dot(n, light));
       color += air * pow(1. - n.z, 2.) * .42;
       color += vec3(.35, .43, .43) * pow(max(0., dot(n, light)), 34.) * .36;
@@ -162,7 +166,9 @@ function defineEarth(tag) {
     }`;
 
   function createRenderer(canvas, isBackground, satelliteImage) {
-    const gl = canvas.getContext("webgl", { alpha: true, antialias: true, premultipliedAlpha: false });
+    const gl = canvas.getContext("webgl", {
+      alpha: true, antialias: !isBackground, premultipliedAlpha: false,
+    });
     if (!gl) return null;
     function shader(type, source) {
       const result = gl.createShader(type);
@@ -206,22 +212,30 @@ function defineEarth(tag) {
       gl.uniform1f(cheer, bounce);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
-    function updateResolution() {
-      // Size the backing buffer to the actual display pixels, up to a bounded GPU workload.
-      const size = Math.max(1, Math.min(1440, Math.round(
-        canvas.clientWidth * Math.min(devicePixelRatio || 1, 2))));
-      if (canvas.width !== size || canvas.height !== size) {
-        canvas.width = size;
-        canvas.height = size;
-      }
+    let nativeSize = 0;
+    let renderScale = 1;
+    function sizeBuffer() {
+      const size = Math.max(1, Math.round(nativeSize * renderScale));
+      if (canvas.width === size && canvas.height === size) return;
+      canvas.width = size;
+      canvas.height = size;
       gl.viewport(0, 0, size, size);
+    }
+    function measureCanvas() {
+      // Read the layout only on resize; changing camera scale doesn't resize the canvas.
+      nativeSize = Math.min(1440, canvas.clientWidth * Math.min(devicePixelRatio || 1, 2));
+      sizeBuffer();
       paint();
     }
-    updateResolution();
-    const resize = new ResizeObserver(updateResolution);
+    measureCanvas();
+    const resize = new ResizeObserver(measureCanvas);
     resize.observe(canvas);
     return {
-      draw(yaw, tilt, elapsed, moodLevel, joy = 0) {
+      draw(yaw, tilt, elapsed, moodLevel, joy = 0, scale = 1) {
+        if (scale !== renderScale) {
+          renderScale = scale;
+          sizeBuffer();
+        }
         angle = yaw;
         pitch = tilt;
         clock = elapsed;
@@ -229,6 +243,7 @@ function defineEarth(tag) {
         bounce = joy;
         paint();
       },
+      isLost: () => gl.isContextLost(),
       release() {
         resize.disconnect();
         gl.getExtension("WEBGL_lose_context")?.loseContext();
@@ -248,7 +263,19 @@ function defineEarth(tag) {
       const satelliteImage = isBackground ? await loadEarthSurface() : null;
       if (!this.isConnected) return;
       try {
-        this.renderer = createRenderer(canvas, isBackground, satelliteImage);
+        if (isBackground && backgroundSurface && !backgroundSurface.renderer.isLost()) {
+          // Reuse the drawing buffer and satellite texture across Streamlit page changes.
+          cancelAnimationFrame(backgroundSurface.owner.raf);
+          canvas.replaceWith(backgroundSurface.canvas);
+          this.renderer = backgroundSurface.renderer;
+          backgroundSurface.owner = this;
+        } else {
+          this.renderer = createRenderer(canvas, isBackground, satelliteImage);
+          if (isBackground && this.renderer) {
+            backgroundSurface?.renderer.release();
+            backgroundSurface = { canvas, renderer: this.renderer, owner: this };
+          }
+        }
       } catch (error) {
         console.warn("Orbit could not initialize WebGL", error);
       }
@@ -388,19 +415,34 @@ function defineEarth(tag) {
         }
       };
       this.clearReveal = () => revealPage(0);
+      const resolutionScales = [1, .85, .7, .55, .42, .33];
+      let quality = from.quality ?? 0;
+      let slowFrames = 0;
+      let fastFrames = 0;
       let elapsed = 0;
-      let lastPaint;
+      let lastFrame;
       let paintedWide;
+
       const draw = (now) => {
-        const deltaTime = lastPaint === undefined ? 0 : now - lastPaint;
-        if (lastPaint !== undefined && !reduced() && deltaTime < 30) {
-          this.raf = requestAnimationFrame(draw);
-          return;
+        const paused = reduced();
+        if (paused) elapsed = 820;
+        if (lastFrame !== undefined && !paused) {
+          // Limit jumps under load while still rendering every available browser frame.
+          const gap = now - lastFrame;
+          elapsed = Math.min(820, elapsed + Math.min(gap, 100));
+          // Reduce GPU work when the browser misses consecutive frames.
+          slowFrames = gap > 20 ? slowFrames + 1 : 0;
+          fastFrames = gap < 18 ? fastFrames + 1 : 0;
+          if (slowFrames === 6 && quality < resolutionScales.length - 1) {
+            quality += 1;
+            slowFrames = 0;
+          } else if (fastFrames >= 120 && quality > 0) {
+            quality -= 1;
+            fastFrames = 0;
+          }
         }
-        lastPaint = now;
-        // Preserve intermediate zoom frames when the renderer is under load.
-        elapsed += Math.min(deltaTime, 110);
-        const progress = reduced() ? 1 : Math.min(elapsed / 820, 1);
+        lastFrame = now;
+        const progress = elapsed / 820;
         const ease = progress * progress * (3 - 2 * progress);
         const yaw = from.yaw + delta * ease;
         const tilt = from.tilt + (target.tilt - from.tilt) * ease;
@@ -410,17 +452,19 @@ function defineEarth(tag) {
           if (zoomingIn) revealPage(.28 * Math.min(1, 2 * (1 - progress)));
           paintedWide = wide;
         }
-        backgroundPose = { yaw, tilt, wide };
-        this.renderer.draw(yaw, tilt, reduced() ? 0 : now / 1000, 0);
-        if (!reduced()) this.raf = requestAnimationFrame(draw);
+        backgroundPose = { yaw, tilt, wide, quality };
+        this.renderer.draw(yaw, tilt, paused ? 0 : now / 1000, 0, 0,
+                           paused ? 1 : resolutionScales[quality]);
+        if (!paused) this.raf = requestAnimationFrame(draw);
       };
       this.motionMedia = media;
       this.motionChanged = () => {
         cancelAnimationFrame(this.raf);
-        draw(performance.now());
+        lastFrame = undefined;
+        this.raf = requestAnimationFrame(draw);
       };
       media.addEventListener("change", this.motionChanged);
-      draw(performance.now());
+      this.raf = requestAnimationFrame(draw);
     }
 
     disconnectedCallback() {
@@ -429,7 +473,7 @@ function defineEarth(tag) {
       this.visibility?.disconnect();
       this.motionMedia?.removeEventListener("change", this.motionChanged);
       this.clearReveal?.();
-      this.renderer?.release();
+      if (this.dataset.background !== "1") this.renderer?.release();
     }
   });
 }

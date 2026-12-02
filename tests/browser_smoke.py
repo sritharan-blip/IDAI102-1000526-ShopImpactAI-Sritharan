@@ -106,7 +106,10 @@ try:
           const globe = document.querySelector('.si-earth-scene[data-wide="1"]');
           return globe && Math.abs(globe.getBoundingClientRect().width / globe.clientWidth - .66) < .01;
         }''')
-        assert backdrop.locator('canvas').evaluate('(e) => e.width >= e.getBoundingClientRect().width - 1 && e.width > 500')
+        assert backdrop.locator('canvas').evaluate('''e => {
+          const fullSize = Math.min(1440, e.clientWidth * Math.min(devicePixelRatio, 2));
+          return e.width === e.height && e.width >= fullSize * .33 - 1 && e.width <= fullSize + 1;
+        }''')
         mascot = page.locator('.si-earth-model[data-ready="true"] canvas')
         mascot.wait_for()
         mascot.focus()
@@ -125,6 +128,7 @@ try:
         capture(page, 'daylight-overview')
         switch(page, 'Midnight')
         capture(page, 'midnight-overview')
+        backdrop.locator('canvas').evaluate('(canvas) => { window.overviewEarthCanvas = canvas; }')
         page.evaluate('''() => {
           const deadline = performance.now() + 12000;
           window.earthZoomFrames = [];
@@ -144,6 +148,7 @@ try:
         page.get_by_text('Your smart matches', exact=True).wait_for()
         close_up = page.locator('.si-earth-scene[data-ready="true"][data-yaw="0.47"]')
         close_up.wait_for()
+        assert close_up.locator('canvas').evaluate('(canvas) => canvas === window.overviewEarthCanvas')
         page.wait_for_function('''() => {
           const globe = document.querySelector('.si-earth-scene[data-yaw="0.47"][data-ready="true"]');
           return globe && !globe.dataset.zooming && Math.abs(globe.getBoundingClientRect().width / globe.clientWidth - 1) < .01;
@@ -204,7 +209,10 @@ try:
         capture(page, 'turtle-purchase')
         sidebar.get_by_text('Decision lab', exact=True).click()
         page.get_by_text('A little pause. A better decision.', exact=True).wait_for()
-        page.get_by_role('textbox', name='What caught your eye?', exact=True).fill('A useful jacket')
+        idea = page.get_by_role('textbox', name='What caught your eye?', exact=True)
+        idea.fill('A useful jacket')
+        idea.press('Enter')
+        expect(page.locator('.si-decision-result')).to_contain_text('A useful jacket')
         page.get_by_role('combobox', name='Purchase category', exact=True).click()
         page.get_by_role('option', name='Sustainable apparel / second-hand', exact=True).click()
         page.get_by_text('Save a pause plan', exact=True).click()
