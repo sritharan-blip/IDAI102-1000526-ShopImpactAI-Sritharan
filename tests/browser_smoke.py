@@ -108,7 +108,7 @@ try:
         }''')
         assert backdrop.locator('canvas').evaluate('''e => {
           const fullSize = Math.min(1440, e.clientWidth * Math.min(devicePixelRatio, 2));
-          return e.width === e.height && e.width >= fullSize * .55 - 1 && e.width <= fullSize + 1;
+          return e.width === e.height && e.width >= fullSize * .33 - 1 && e.width <= fullSize + 1;
         }''')
         mascot = page.locator('.si-earth-model[data-ready="true"] canvas')
         mascot.wait_for()
@@ -128,6 +128,7 @@ try:
         capture(page, 'daylight-overview')
         switch(page, 'Midnight')
         capture(page, 'midnight-overview')
+        backdrop.locator('canvas').evaluate('(canvas) => { window.overviewEarthCanvas = canvas; }')
         page.evaluate('''() => {
           const deadline = performance.now() + 12000;
           window.earthZoomFrames = [];
@@ -147,6 +148,7 @@ try:
         page.get_by_text('Your smart matches', exact=True).wait_for()
         close_up = page.locator('.si-earth-scene[data-ready="true"][data-yaw="0.47"]')
         close_up.wait_for()
+        assert close_up.locator('canvas').evaluate('(canvas) => canvas === window.overviewEarthCanvas')
         page.wait_for_function('''() => {
           const globe = document.querySelector('.si-earth-scene[data-yaw="0.47"][data-ready="true"]');
           return globe && !globe.dataset.zooming && Math.abs(globe.getBoundingClientRect().width / globe.clientWidth - 1) < .01;

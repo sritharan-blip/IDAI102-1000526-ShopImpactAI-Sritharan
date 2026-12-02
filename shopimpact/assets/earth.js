@@ -14,6 +14,7 @@
 
 function defineEarth(tag) {
   let backgroundPose;
+  let backgroundSurface;
   let surfaceImage;
 
   function loadEarthSurface() {
@@ -165,7 +166,9 @@ function defineEarth(tag) {
     }`;
 
   function createRenderer(canvas, isBackground, satelliteImage) {
-    const gl = canvas.getContext("webgl", { alpha: true, antialias: true, premultipliedAlpha: false });
+    const gl = canvas.getContext("webgl", {
+      alpha: true, antialias: !isBackground, premultipliedAlpha: false,
+    });
     if (!gl) return null;
     function shader(type, source) {
       const result = gl.createShader(type);
@@ -240,6 +243,7 @@ function defineEarth(tag) {
         bounce = joy;
         paint();
       },
+      isLost: () => gl.isContextLost(),
       release() {
         resize.disconnect();
         gl.getExtension("WEBGL_lose_context")?.loseContext();
@@ -259,7 +263,19 @@ function defineEarth(tag) {
       const satelliteImage = isBackground ? await loadEarthSurface() : null;
       if (!this.isConnected) return;
       try {
-        this.renderer = createRenderer(canvas, isBackground, satelliteImage);
+        if (isBackground && backgroundSurface && !backgroundSurface.renderer.isLost()) {
+          // Reuse the drawing buffer and satellite texture across Streamlit page changes.
+          cancelAnimationFrame(backgroundSurface.owner.raf);
+          canvas.replaceWith(backgroundSurface.canvas);
+          this.renderer = backgroundSurface.renderer;
+          backgroundSurface.owner = this;
+        } else {
+          this.renderer = createRenderer(canvas, isBackground, satelliteImage);
+          if (isBackground && this.renderer) {
+            backgroundSurface?.renderer.release();
+            backgroundSurface = { canvas, renderer: this.renderer, owner: this };
+          }
+        }
       } catch (error) {
         console.warn("Orbit could not initialize WebGL", error);
       }
@@ -399,8 +415,8 @@ function defineEarth(tag) {
         }
       };
       this.clearReveal = () => revealPage(0);
-      const resolutionScales = [1, .85, .7, .55];
-      let quality = 0;
+      const resolutionScales = [1, .85, .7, .55, .42, .33];
+      let quality = from.quality ?? 0;
       let slowFrames = 0;
       let fastFrames = 0;
       let start;
@@ -435,7 +451,7 @@ function defineEarth(tag) {
           if (zoomingIn) revealPage(.28 * Math.min(1, 2 * (1 - progress)));
           paintedWide = wide;
         }
-        backgroundPose = { yaw, tilt, wide };
+        backgroundPose = { yaw, tilt, wide, quality };
         this.renderer.draw(yaw, tilt, paused ? 0 : now / 1000, 0, 0,
                            paused ? 1 : resolutionScales[quality]);
         if (!paused) this.raf = requestAnimationFrame(draw);
@@ -456,7 +472,7 @@ function defineEarth(tag) {
       this.visibility?.disconnect();
       this.motionMedia?.removeEventListener("change", this.motionChanged);
       this.clearReveal?.();
-      this.renderer?.release();
+      if (this.dataset.background !== "1") this.renderer?.release();
     }
   });
 }
