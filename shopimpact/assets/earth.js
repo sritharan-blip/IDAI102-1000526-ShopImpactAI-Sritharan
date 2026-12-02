@@ -419,17 +419,18 @@ function defineEarth(tag) {
       let quality = from.quality ?? 0;
       let slowFrames = 0;
       let fastFrames = 0;
-      let start;
+      let elapsed = 0;
       let lastFrame;
       let paintedWide;
 
       const draw = (now) => {
         const paused = reduced();
-        start ??= now;
-        if (paused) start = Math.min(start, now - 820);
+        if (paused) elapsed = 820;
         if (lastFrame !== undefined && !paused) {
-          // Use the browser's refresh rate and reduce GPU work when it misses frames.
+          // Limit jumps under load while still rendering every available browser frame.
           const gap = now - lastFrame;
+          elapsed = Math.min(820, elapsed + Math.min(gap, 100));
+          // Reduce GPU work when the browser misses consecutive frames.
           slowFrames = gap > 20 ? slowFrames + 1 : 0;
           fastFrames = gap < 18 ? fastFrames + 1 : 0;
           if (slowFrames === 6 && quality < resolutionScales.length - 1) {
@@ -441,7 +442,7 @@ function defineEarth(tag) {
           }
         }
         lastFrame = now;
-        const progress = paused ? 1 : Math.min((now - start) / 820, 1);
+        const progress = elapsed / 820;
         const ease = progress * progress * (3 - 2 * progress);
         const yaw = from.yaw + delta * ease;
         const tilt = from.tilt + (target.tilt - from.tilt) * ease;
