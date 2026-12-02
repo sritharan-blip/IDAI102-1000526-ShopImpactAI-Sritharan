@@ -106,7 +106,10 @@ try:
           const globe = document.querySelector('.si-earth-scene[data-wide="1"]');
           return globe && Math.abs(globe.getBoundingClientRect().width / globe.clientWidth - .66) < .01;
         }''')
-        assert backdrop.locator('canvas').evaluate('(e) => e.width >= e.getBoundingClientRect().width - 1 && e.width > 500')
+        assert backdrop.locator('canvas').evaluate('''e => {
+          const fullSize = Math.min(1440, e.clientWidth * Math.min(devicePixelRatio, 2));
+          return e.width === e.height && e.width >= fullSize * .55 - 1 && e.width <= fullSize + 1;
+        }''')
         mascot = page.locator('.si-earth-model[data-ready="true"] canvas')
         mascot.wait_for()
         mascot.focus()
