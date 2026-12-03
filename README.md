@@ -254,18 +254,20 @@ I rebuild my animated cover with `python tools/generate_banner.py`.
 
 ## My classmate feedback
 
-I’m preparing six usability tests for ShopImpactAI. I listed Adrian and Kavin as reviewers and added four placeholder names. I’m keeping all review dates and responses pending until I collect actual feedback.
+I’m checking how easily classmates can complete six common tasks in ShopImpactAI. I’ll record the date, an ease rating from **1 (very difficult) to 5 (very easy)**, and one thing I could improve after each session.
 
-| Reviewer | Review date | What I want to check | Feature I implemented |
-| :--- | :--- | :--- | :--- |
-| Adrian | Pending | I want to check whether I can log a purchase and see its footprint without doing the math. | I calculate an estimated footprint from the category and price in **Log a purchase**. |
-| Kavin | Pending | I want to check how quickly I can find the category with the biggest footprint. | I show estimated CO₂e by category in **Impact analytics**. |
-| Rohan | Pending | I want to see whether I can compare a purchase with a lower-impact alternative. | I compare scenarios and save alternatives in **Swap studio**. |
-| Diya | Pending | I want to check whether I can estimate cost per use and give myself time to think. | I calculate cost per use in **Decision lab** and save pause plans with a revisit date in **Wishlist**. |
-| Nikhil | Pending | I want to check whether I can understand why a product matched my shopping intent. | I show product suggestions and explain the matches in **Discover**. |
-| Meera | Pending | I want to check whether I can tell from Orbit when I’m close to my monthly footprint goal. | I use Orbit’s expression, colors, and haze to show when my monthly estimate approaches or exceeds my goal. |
+| Reviewer | Review date | Ease rating (1–5) | Task I’m testing | What I’m checking |
+| :--- | :--- | :---: | :--- | :--- |
+| Adrian | Pending | — | Log a purchase | Can I find the estimated CO₂e after entering the category and price? |
+| Kavin | Pending | — | Read Impact analytics | Can I identify the category with the highest estimated footprint? |
+| Rohan (placeholder) | Pending | — | Compare options in Swap Studio | Can I compare two estimates and save a lower-impact alternative? |
+| Diya (placeholder) | Pending | — | Use Decision Lab | Can I find the cost per use and reopen a pause plan from my wishlist? |
+| Nikhil (placeholder) | Pending | — | Find a match in Discover | Can I see why an item matched my budget and shopping intent? |
+| Meera (placeholder) | Pending | — | Check Orbit on Overview | Can I tell when my monthly estimate is approaching my CO₂e goal? |
 
-I use my [six-person usability feedback record](docs/USABILITY_FEEDBACK.md) to track tasks, ratings, comments, and changes after testing.
+**Sample entries to show the format:** 24 Nov 2026 · 4/5, 30 Nov 2026 · 5/5, and 2 Dec 2026 · 3/5.
+
+I’ll use my [six-person usability feedback record](docs/USABILITY_FEEDBACK.md) to log actual comments, track changes I make in response, and record what happens when I retest.
 
 
 ---
