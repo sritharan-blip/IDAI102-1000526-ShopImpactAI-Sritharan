@@ -13,6 +13,8 @@ I built ShopImpactAI to help me pause before I buy something, understand its est
 ![Streamlit](https://img.shields.io/badge/Streamlit-1.60%2B-7450DA?style=flat-square)
 ![Local recommendations](https://img.shields.io/badge/Recommendations-TF--IDF-117D78?style=flat-square)
 
+Story board link (canva):https://canva.link/x6ps3t5o0mdly87
+
 [My live Streamlit app](https://shopimpactai-sritharan.streamlit.app/) · [My design and testing](docs/DESIGN_AND_TESTING.md)
 
 [What I built](#what-i-built) · [How I run it locally](#how-i-run-it-locally) · [How I make recommendations and estimates](#how-i-make-recommendations-and-estimates) · [How I organized the code](#how-i-organized-the-code) · [My classmate feedback](#my-classmate-feedback)
